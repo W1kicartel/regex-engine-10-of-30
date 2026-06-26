@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Regex Engine — built from scratch</title>
+<style>
+  :root {
+    --bg: #0f1226;
+    --panel: #181c3a;
+    --panel-2: #1f244d;
+    --ink: #e8eaff;
+    --muted: #9aa0c8;
+    --accent: #6c8cff;
+    --accent-2: #46e0b0;
+    --hit: #46e0b0;
+    --hit-bg: rgba(70, 224, 176, 0.18);
+    --err: #ff6b81;
+    --border: #2b3163;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(1200px 600px at 80% -10%, #20264f 0%, var(--bg) 55%);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 32px 18px 60px;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  header h1 { font-size: 1.8rem; margin: 0 0 4px; letter-spacing: -0.5px; }
+  header p { color: var(--muted); margin: 0 0 26px; font-size: 0.98rem; }
+  header .tag {
+    display: inline-block; font-size: 0.72rem; letter-spacing: 1px;
+    text-transform: uppercase; color: var(--accent-2);
+    border: 1px solid var(--border); border-radius: 999px;
+    padding: 3px 10px; margin-bottom: 14px;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px 18px 20px; margin-bottom: 18px;
+  }
+  label { display: block; font-size: 0.8rem; color: var(--muted); margin: 0 0 6px; }
+  .pattern-row { display: flex; gap: 10px; align-items: stretch; }
+  .pattern-row .slash { color: var(--muted); align-self: center; font-size: 1.3rem; }
+  input[type="text"] {
+    flex: 1; width: 100%; background: var(--panel-2); border: 1px solid var(--border);
+    color: var(--ink); border-radius: 9px; padding: 12px 14px; font-size: 1rem;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+  input[type="text"]:focus { outline: none; border-color: var(--accent); }
+  .flags { width: 70px; flex: none; text-align: center; }
+  textarea {
+    width: 100%; min-height: 140px; resize: vertical;
+    background: var(--panel-2); border: 1px solid var(--border);
+    color: var(--ink); border-radius: 9px; padding: 12px 14px; font-size: 0.98rem;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    line-height: 1.55;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  .status { font-size: 0.85rem; margin-top: 10px; min-height: 20px; }
+  .status.ok { color: var(--accent-2); }
+  .status.err { color: var(--err); }
+  .status.none { color: var(--muted); }
+  .highlight {
+    white-space: pre-wrap; word-break: break-word; line-height: 1.6;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 0.98rem; min-height: 1.6em;
+  }
+  mark {
+    background: var(--hit-bg); color: var(--hit); border-radius: 4px;
+    padding: 1px 2px; box-shadow: inset 0 0 0 1px rgba(70,224,176,.5);
+  }
+  .meta { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px; font-size: 0.82rem; color: var(--muted); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .samples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .samples button {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--ink);
+    border-radius: 8px; padding: 7px 11px; font-size: 0.82rem; cursor: pointer;
+    font-family: "SFMono-Regular", Consolas, monospace;
+  }
+  .samples button:hover { border-color: var(--accent); color: #fff; }
+  footer { color: var(--muted); font-size: 0.8rem; text-align: center; margin-top: 28px; }
+  footer code { color: var(--ink); }
+  h2 { font-size: 0.95rem; margin: 0 0 10px; color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="tag">Tool 10 of 30 · building in public</div>
+    <h1>Regex Engine</h1>
+    <p>A regular-expression engine written from scratch — tokenizer → recursive-descent parser → Thompson NFA → linear-time simulation. No <code>RegExp</code> used for matching.</p>
+  </header>
+
+  <div class="card">
+    <label for="pattern">Pattern</label>
+    <div class="pattern-row">
+      <span class="slash">/</span>
+      <input id="pattern" type="text" spellcheck="false" value="\b" autocomplete="off" />
+      <span class="slash">/</span>
+      <input id="flags" class="flags" type="text" spellcheck="false" value="" placeholder="i" autocomplete="off" />
+    </div>
+    <div id="status" class="status none"></div>
+    <div class="samples" id="samples"></div>
+  </div>
+
+  <div class="card">
+    <label for="subject">Test string</label>
+    <textarea id="subject" spellcheck="false">Contact: ada@example.com or grace@dev.io — built 2026-06-26.</textarea>
+    <h2 style="margin-top:16px;">Matches</h2>
+    <div id="output" class="highlight"></div>
+    <div class="meta">
+      <span><b id="count">0</b> matches</span>
+      <span><b id="states">0</b> NFA states</span>
+      <span><b id="time">0</b> ms</span>
+    </div>
+  </div>
+
+  <footer>
+    Engine: <code>regex.js</code> · Tests: <code>node regex.test.js</code> · Part of a 30-tool portfolio.
+  </footer>
+</div>
+
+<script src="regex.js"></script>
+<script>
+  var patternEl = document.getElementById("pattern");
+  var flagsEl   = document.getElementById("flags");
+  var subjectEl = document.getElementById("subject");
+  var outputEl  = document.getElementById("output");
+  var statusEl  = document.getElementById("status");
+  var countEl   = document.getElementById("count");
+  var statesEl  = document.getElementById("states");
+  var timeEl    = document.getElementById("time");
+
+  var SAMPLES = [
+    { label: "email",     pattern: "[\\w.]+@[\\w]+\\.[a-z]+", flags: "" },
+    { label: "ISO date",  pattern: "\\d{4}-\\d{2}-\\d{2}",     flags: "" },
+    { label: "hex color", pattern: "#[0-9a-f]{6}",             flags: "i" },
+    { label: "words",     pattern: "[A-Za-z]+",                flags: "" },
+    { label: "evil (safe)",pattern: "(a+)+$",                  flags: "" }
+  ];
+
+  // Render sample-pattern buttons.
+  var samplesEl = document.getElementById("samples");
+  SAMPLES.forEach(function (s) {
+    var b = document.createElement("button");
+    b.textContent = s.label;
+    b.title = "/" + s.pattern + "/" + s.flags;
+    b.onclick = function () {
+      patternEl.value = s.pattern;
+      flagsEl.value = s.flags;
+      run();
+    };
+    samplesEl.appendChild(b);
+  });
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"]/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c];
+    });
+  }
+
+  // Build highlighted HTML from the original text + match ranges (XSS-safe:
+  // every text segment is escaped before insertion).
+  function highlight(text, matches) {
+    if (!matches.length) return escapeHtml(text);
+    var html = "";
+    var cursor = 0;
+    matches.forEach(function (m) {
+      html += escapeHtml(text.slice(cursor, m.index));
+      html += "<mark>" + escapeHtml(text.slice(m.index, m.end) || "∅") + "</mark>";
+      cursor = m.end > m.index ? m.end : m.index + 0;
+    });
+    html += escapeHtml(text.slice(cursor));
+    return html;
+  }
+
+  function run() {
+    var pattern = patternEl.value;
+    var flags = flagsEl.value.replace(/[^i]/g, ""); // only 'i' supported
+    var text = subjectEl.value;
+
+    if (pattern === "") {
+      statusEl.className = "status none";
+      statusEl.textContent = "Enter a pattern to begin.";
+      outputEl.innerHTML = escapeHtml(text);
+      countEl.textContent = "0"; statesEl.textContent = "0"; timeEl.textContent = "0";
+      return;
+    }
+
+    var re;
+    try {
+      re = RegexEngine.compile(pattern, flags);
+    } catch (e) {
+      statusEl.className = "status err";
+      statusEl.textContent = "✗ " + e.message;
+      outputEl.innerHTML = escapeHtml(text);
+      countEl.textContent = "0"; statesEl.textContent = "0"; timeEl.textContent = "0";
+      return;
+    }
+
+    var t0 = performance.now();
+    var matches = re.findAll(text);
+    var dt = performance.now() - t0;
+
+    outputEl.innerHTML = highlight(text, matches);
+    countEl.textContent = String(matches.length);
+    statesEl.textContent = String(re.stateCount);
+    timeEl.textContent = dt.toFixed(2);
+
+    if (matches.length) {
+      statusEl.className = "status ok";
+      statusEl.textContent = "✓ valid pattern · " + matches.length + " match" + (matches.length === 1 ? "" : "es");
+    } else {
+      statusEl.className = "status none";
+      statusEl.textContent = "✓ valid pattern · no matches in the test string";
+    }
+  }
+
+  patternEl.addEventListener("input", run);
+  flagsEl.addEventListener("input", run);
+  subjectEl.addEventListener("input", run);
+
+  // Start on a useful example.
+  patternEl.value = "[\\w.]+@[\\w]+\\.[a-z]+";
+  run();
+</script>
+</body>
+</html>
